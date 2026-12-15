@@ -1,12 +1,12 @@
-import type { TransitFileUpload, TransitFileWriter } from "../../core/types.ts";
 import type { ICloudDriveActionContext } from "./runtime.ts";
+import type { TransitFileUpload, TransitFileWriter } from "./types.ts";
 
+import { Validator, type Schema } from "@cfworker/json-schema";
+import { ProviderRequestError } from "@oomol-lab/open-connector/provider";
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { validateActionInput } from "../../core/validation.ts";
-import { ProviderRequestError } from "../provider-runtime.ts";
 import { icloudDriveLocalActions } from "./actions.ts";
 import { createICloudDriveActionContext, icloudDriveLocalActionHandlers } from "./runtime.ts";
 
@@ -97,8 +97,10 @@ describe("icloud_drive_local runtime", () => {
     expect(first.nextCursor).toEqual(expect.any(String));
 
     const input = { path, limit: 1000, cursor: first.nextCursor };
-    expect(validateActionInput(action, input).valid).toBe(true);
-    expect(validateActionInput(action, { path, limit: 1001 }).valid).toBe(false);
+    expect(new Validator(action.inputSchema as Schema, "2020-12", false).validate(input).valid).toBe(true);
+    expect(new Validator(action.inputSchema as Schema, "2020-12", false).validate({ path, limit: 1001 }).valid).toBe(
+      false,
+    );
     const last = (await icloudDriveLocalActionHandlers.list_directory!(input, context)) as DirectoryPage;
     expect(last).toMatchObject({ path, truncated: false, nextCursor: null });
     expect([...first.entries, ...last.entries].map((entry) => entry.path)).toEqual(paths);

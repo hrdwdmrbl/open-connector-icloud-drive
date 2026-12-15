@@ -2,21 +2,41 @@
 
 Browse, search and download files from the current macOS user’s iCloud Drive.
 
-This community provider runs inside [OpenConnector](https://github.com/oomol-lab/open-connector) under the service ID `icloud_drive_local`. The host supplies the server, shared modules and action catalog.
+This [OpenConnector custom provider](https://github.com/oomol-lab/open-connector/blob/v1.12.0/docs/headless.md#custom-providers) registers as `icloud_drive_local`. It loads the executor on first use. The host keeps its built-in providers and action catalog.
 
-## Install and test
+## Install
 
-Use Node.js 24.22.1 and npm. Run these commands from the root of this repository in a POSIX shell. They create a new sibling checkout of the [tested host revision](https://github.com/oomol-lab/open-connector/commit/f7a2eb3eb691d8be87ca50d34407946ce394f058). Choose an unused directory for the host.
+Use Node.js 24.22.1 or later, npm and Git. In your Node application, install the provider directly from GitHub. The package builds during installation.
 
 ```sh
-host="../open-connector-icloud-drive-host"
-git clone --no-checkout --filter=blob:none https://github.com/oomol-lab/open-connector.git "$host"
-git -C "$host" checkout --detach f7a2eb3eb691d8be87ca50d34407946ce394f058
-cp -R src/providers/icloud_drive_local "$host/src/providers/"
-cd "$host"
-npm ci
-npm run generate:catalog
-npx vitest run src/providers/icloud_drive_local
+npm install @oomol-lab/open-connector@1.12.0 github:hrdwdmrbl/open-connector-icloud-drive
+```
+
+In an existing host, import `icloudDrive` and add it to the `customProviders` array passed to `createConnectorRuntime`. Register each service ID once. If you previously copied this provider into the host's source, start with a clean upstream host to avoid a duplicate ID.
+
+## Check registration
+
+Save this as [example.mjs](example.mjs) and run `node example.mjs` in your application directory. It lists the actions in process, without opening a port or reading personal records.
+
+```js
+import { createConnectorRuntime } from "@oomol-lab/open-connector";
+import icloudDrive from "open-connector-icloud-drive";
+
+const publicOrigin = "http://127.0.0.1:3000";
+const host = await createConnectorRuntime({
+  dataDir: process.env.OOMOL_CONNECT_DATA_DIR ?? "./data",
+  publicOrigin,
+  customProviders: [icloudDrive],
+});
+
+try {
+  const response = await host.fetch(new Request(publicOrigin + "/v1/actions?service=icloud_drive_local"));
+  if (!response.ok) throw new Error("Catalog request failed");
+  const { data } = await response.json();
+  console.log(data.map((action) => action.id));
+} finally {
+  await host.close();
+}
 ```
 
 ## Set up iCloud Drive
@@ -25,25 +45,34 @@ Enable iCloud Drive on the Mac running OpenConnector. Run the server as the user
 
 Only grant access to clients you trust with the contents of this drive. Downloading a cloud-only file can use network bandwidth and local disk space.
 
-## Try it
+## Make a first request
 
-Start the host from the same checkout. Keep the server on loopback and restrict access to trusted clients. See the [host settings](https://github.com/oomol-lab/open-connector/blob/f7a2eb3eb691d8be87ca50d34407946ce394f058/docs/quickstart.md#runtime-settings) for access tokens and storage.
+After setup, replace the body of the example's `try` block with the following read. The response may contain private data. Inspect `result.data` only in a trusted environment.
 
-```sh
-HOST=127.0.0.1 npm start
-```
-
-In another terminal, try this read on a default local installation. If you configured runtime authentication, include your bearer token.
-
-```sh
-curl -sS -X POST http://127.0.0.1:3000/v1/actions/icloud_drive_local.get_status \
-  -H 'content-type: application/json' \
-  -d '{"input":{}}'
+```js
+const response = await host.fetch(new Request(publicOrigin + "/v1/actions/icloud_drive_local.get_status", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ input: {} }),
+}));
+const result = await response.json();
+console.log(response.status, result.success);
 ```
 
 Check `ready` and `hydrationAvailable`, then call `list_directory` with `{}` for the root. Pass root-relative paths to `get_file_info` and `download_file`. Use `search_files` to locate names. Downloads request a local copy of a placeholder when necessary and return a temporary host file. The provider rejects symbolic links for downloads and exposes no file edits.
 
-See the [provider source](src/providers/icloud_drive_local) and the [local API reference](http://127.0.0.1:3000/docs) for the full input and output schemas.
+The [action definitions](src/actions.ts) describe the inputs and outputs. For a long-running server, follow the [Node host guide](https://github.com/oomol-lab/open-connector/blob/v1.12.0/docs/headless.md). Restrict both management and runtime access. The provider uses the host user's local permissions.
+
+## Development
+
+From a clone of this repository, run the following commands. Tests use fixtures.
+
+```sh
+npm ci
+npm run check
+npm test
+node example.mjs
+```
 
 ## License
 

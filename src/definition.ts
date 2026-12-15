@@ -1,11 +1,8 @@
-import type { ProviderDefinition } from "../../core/types.ts";
+import type { ProviderDefinition } from "./types.ts";
 
 import { icloudDriveLocalActions } from "./actions.ts";
 
 const service = "icloud_drive_local";
-
-/** Local executors require the macOS iCloud Drive mount and Node.js filesystem APIs. */
-export const nodeOnly = true;
 
 /**
  * Read-only access to the iCloud Drive folder mounted for the current macOS user.

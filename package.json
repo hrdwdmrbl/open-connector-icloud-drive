@@ -1,0 +1,37 @@
+{
+  "name": "open-connector-icloud-drive",
+  "version": "1.0.0",
+  "description": "iCloud Drive for OpenConnector custom provider for the Node.js runtime",
+  "license": "Apache-2.0",
+  "repository": "github:hrdwdmrbl/open-connector-icloud-drive",
+  "files": [
+    "dist",
+    "NOTICE.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "test": "vitest run",
+    "check": "tsc -p tsconfig.test.json"
+  },
+  "devDependencies": {
+    "@cfworker/json-schema": "4.1.1",
+    "@oomol-lab/open-connector": "1.12.0",
+    "@types/node": "26.6.5",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "@oomol-lab/open-connector": "^1.12.0"
+  },
+  "engines": {
+    "node": ">=24.22.1"
+  }
+}
